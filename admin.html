@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Estação de Bebidas e Sabores — Painel</title>
+
+  <!-- Bootstrap -->
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet"/>
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
+
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+  <style>
+    :root{
+      --bg-dark:#0f1724;
+      --primary:#0ea5a4;
+      --muted:#6b7280;
+      --card-bg:#ffffff;
+    }
+    body{
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      background: #f3f4f6;
+      margin:0;
+      padding-top: 56px;
+    }
+
+    /* Top Navbar */
+    .navbar-brand { font-weight:700; letter-spacing:0.2px; }
+    .nav-link { color: rgba(255,255,255,0.9) !important; }
+
+    /* Layout */
+    .app {
+      display:flex;
+      min-height: calc(100vh - 56px);
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 260px;
+      background: linear-gradient(180deg, var(--bg-dark), #071021);
+      color: #fff;
+      padding: 20px;
+      position: sticky;
+      top: 56px;
+      height: calc(100vh - 56px);
+      transition: width .2s;
+      box-shadow: 0 4px 18px rgba(2,6,23,0.4);
+    }
+    .sidebar .brand { font-size:1.1rem; font-weight:700; margin-bottom: 1rem; display:flex; align-items:center; gap:12px; }
+    .sidebar .nav-item { margin-bottom: 6px; }
+    .sidebar .nav-link { color: rgba(255,255,255,0.93); }
+    .sidebar .muted { color: rgba(255,255,255,0.6); font-size: .9rem; margin-top: 8px; }
+
+    /* Main content */
+    .main {
+      flex:1;
+      padding: 28px;
+    }
+
+    /* Cards */
+    .stat-card { border-radius: 12px; padding: 18px; box-shadow: 0 6px 18px rgba(15,23,42,0.06); background:var(--card-bg); }
+    .stat-value { font-size:1.75rem; font-weight:700; }
+
+    /* Table admin */
+    .table-wrap { background:#fff; padding:12px; border-radius:12px; box-shadow: 0 6px 18px rgba(15,23,42,0.04); }
+
+    /* Responsive */
+    @media (max-width: 991px) {
+      .sidebar { display:none; }
+      body { padding-top: 112px; }
+    }
+
+    /* small visuals */
+    .small { font-size: .85rem; color: var(--muted); }
+    .badge-pill { border-radius: 999px; padding: 6px 10px; }
+  </style>
+</head>
+<body>
+  <!-- Top Navbar -->
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark fixed-top">
+    <div class="container-fluid">
+      <a class="navbar-brand ms-3" href="#home">Estação de Bebidas</a>
+      <button class="navbar-toggler me-3" type="button" data-bs-toggle="collapse" data-bs-target="#navMenu">
+        <span class="navbar-toggler-icon"></span>
+      </button>
+
+      <div class="collapse navbar-collapse" id="navMenu">
+        <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+          <li class="nav-item"><a class="nav-link" href="#menu">Menu</a></li>
+          <li class="nav-item"><a class="nav-link" href="#promocoes">Promoções</a></li>
+          <li class="nav-item"><a class="nav-link" href="#pedidos">Pedidos</a></li>
+          <li class="nav-item"><a class="nav-link" href="#sobre">Sobre</a></li>
+        </ul>
+
+        <div id="auth-area" class="me-3">
+          <button class="btn btn-outline-light" data-bs-toggle="modal" data-bs-target="#authModal">Login / Cadastro</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <div class="app container-fluid">
+    <!-- Sidebar (admin) -->
+    <aside class="sidebar" id="adminSidebar" style="display:none;">
+      <div class="brand">
+        <img src="https://images.unsplash.com/photo-1544025162-d76694265947?crop=entropy&cs=tinysrgb&fit=crop&h=50&w=50" style="width:38px;height:38px;border-radius:8px;object-fit:cover;" alt="logo">
+        <div>
+          Painel de Gestão<br>
+          <small class="muted">Administração</small>
+        </div>
+      </div>
+
+      <nav class="nav flex-column mb-3">
+        <a class="nav-link active" href="#dash" data-section="dash">Visão Geral</a>
+        <a class="nav-link" href="#relatorios" data-section="relatorios">Relatórios</a>
+        <a class="nav-link" href="#graficos" data-section="graficos">Gráficos</a>
+        <a class="nav-link" href="#pedidosAdmin" data-section="pedidosAdmin">Todos os Pedidos</a>
+        <a class="nav-link" href="#settings" data-section="settings">Configurações</a>
+      </nav>
+
+      <div class="muted">Pesquisar pedidos</div>
+      <div class="mt-2 mb-3">
+        <input id="adminSearchInputSidebar" class="form-control form-control-sm" placeholder="E-mail do cliente..." />
+      </div>
+
+      <div class="muted">Ações Rápidas</div>
+      <div class="mt-2 d-grid gap-2">
+        <button class="btn btn-sm btn-outline-light" id="exportCsvBtn">Exportar CSV</button>
+        <button class="btn btn-sm btn-danger" id="clearAllOrdersBtn">Limpar pedidos</button>
+      </div>
+
+      <div style="position:absolute; bottom:18px; left:20px; right:20px;">
+        <hr style="border-color:rgba(255,255,255,0.06)"/>
+        <small class="muted">Visível apenas para <strong>admin@admin.com</strong></small>
+      </div>
+    </aside>
+
+    <!-- Main content -->
+    <main class="main" id="mainContent">
+      <!-- Home / Hero simplified -->
+      <section id="home" class="mb-4">
+        <div class="p-4 rounded-3" style="background: linear-gradient(90deg, rgba(14,165,164,0.08), rgba(2,6,23,0.02));">
+          <div class="d-md-flex align-items-center justify-content-between">
+            <div>
+              <h2 class="mb-1">Bem-vindo à Estação de Bebidas e Sabores</h2>
+              <p class="small text-muted mb-0">Painel administrativo integrado — apenas admin vê o dashboard completo.</p>
+            </div>
+            <div class="mt-3 mt-md-0">
+              <a class="btn btn-outline-primary me-2" href="#pedidos">Fazer Pedido</a>
+              <button class="btn btn-primary" id="openAuthBtnMobile" data-bs-toggle="modal" data-bs-target="#authModal">Login / Cadastro</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Menu / Promotions / Pedido form (kept minimal for brevity) -->
+      <section id="menu" class="mb-5">
+        <h4>Nosso Menu</h4>
+        <div class="row g-3">
+          <div class="col-md-4">
+            <div class="card stat-card">
+              <img src="https://images.unsplash.com/photo-1546069901-ba9599a7e63c" class="img-fluid rounded mb-2" style="height:140px;object-fit:cover;" alt="">
+              <h6>Prato Executivo 1</h6>
+              <p class="small text-muted">Ingrediente fresco e montagem caprichada.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card stat-card">
+              <img src="https://images.unsplash.com/photo-1551183053-bf91a1d81141" class="img-fluid rounded mb-2" style="height:140px;object-fit:cover;" alt="">
+              <h6>Prato Executivo 2</h6>
+              <p class="small text-muted">Sabor autêntico e apresentação elegante.</p>
+            </div>
+          </div>
+          <div class="col-md-4">
+            <div class="card stat-card">
+              <img src="https://images.unsplash.com/photo-1519708227418-c8fd9a32b7a2" class="img-fluid rounded mb-2" style="height:140px;object-fit:cover;" alt="">
+              <h6>Prato Executivo 3</h6>
+              <p class="small text-muted">Gourmet, combina texturas e paladares.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Pedido Form -->
+      <section id="pedidos" class="mb-5">
+        <h4>Faça seu Pedido</h4>
+        <div class="card p-3 table-wrap">
+          <form id="pedidoForm" class="row g-3">
+            <div class="col-md-4">
+              <label class="form-label">Prato</label>
+              <select id="prato" class="form-select" required>
+                <option value="">Selecione</option>
+                <option>Prato Executivo 1</option>
+                <option>Prato Executivo 2</option>
+                <option>Prato Executivo 3</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Bebida</label>
+              <select id="bebida" class="form-select" required>
+                <option value="">Selecione</option>
+                <option>Refrigerante</option>
+                <option>Suco Natural</option>
+                <option>Água</option>
+              </select>
+            </div>
+            <div class="col-md-4">
+              <label class="form-label">Pagamento</label>
+              <select id="pagamento" class="form-select" required>
+                <option value="">Selecione</option>
+                <option>PIX</option>
+                <option>Cartão de Crédito</option>
+                <option>Dinheiro</option>
+              </select>
+            </div>
+
+            <div class="col-md-6">
+              <label class="form-label">Endereço</label>
+              <input id="endereco" class="form-control" required placeholder="Rua, nº, bairro"/>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Telefone</label>
+              <input id="telefone" class="form-control" required placeholder="(XX) XXXXX-XXXX"/>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label">Observação</label>
+              <input id="observacao" class="form-control" placeholder="Sem cebola, ponto..."/>
+            </div>
+
+            <div class="col-12">
+              <button class="btn btn-success" type="submit">Adicionar Pedido</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Meus Pedidos -->
+        <div class="mt-4">
+          <h5>Meus Pedidos</h5>
+          <div class="table-wrap mt-2">
+            <table class="table table-sm table-bordered" id="pedidosTable">
+              <thead class="table-dark">
+                <tr>
+                  <th>Prato</th><th>Bebida</th><th>Obs</th><th>Data</th><th>Aval</th><th>Ações</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Admin content area (when visible shows dashboard sections) -->
+      <section id="adminArea" style="display:none;">
+        <!-- Dashboard header -->
+        <div id="dashSection" class="mb-4">
+          <div class="d-flex align-items-center justify-content-between mb-3">
+            <div>
+              <h4>Visão Geral</h4>
+              <p class="small text-muted mb-0">Resumo rápido das operações</p>
+            </div>
+          </div>
+
+          <div class="row g-3">
+            <div class="col-md-3">
+              <div class="stat-card">
+                <small class="text-muted">Total de Pedidos</small>
+                <div class="stat-value" id="statTotalPedidos">0</div>
+                <div class="small text-muted mt-1" id="statLastOrder">—</div>
+              </div>
+            </div>
+
+            <div class="col-md-3">
+              <div class="stat-card">
+                <small class="text-muted">Prato mais pedido</small>
+                <div class="stat-value" id="statPratoFavorito">-</div>
+                <div class="small text-muted mt-1">Contador automático</div>
+              </div>
+            </div>
+
+            <div class="col-md-3">
+              <div class="stat-card">
+                <small class="text-muted">Bebida mais pedida</small>
+                <div class="stat-value" id="statBebidaFavorita">-</div>
+                <div class="small text-muted mt-1">Contador automático</div>
+              </div>
+            </div>
+
+            <div class="col-md-3">
+              <div class="stat-card">
+                <small class="text-muted">Pedidos hoje</small>
+                <div class="stat-value" id="statPedidosHoje">0</div>
+                <div class="small text-muted mt-1">Base local</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Graficos -->
+        <div id="graficosSection" class="mb-4" style="display:none;">
+          <div class="row g-3">
+            <div class="col-md-6">
+              <div class="card p-3">
+                <h6>Popularidade dos Pratos</h6>
+                <canvas id="dishesChart"></canvas>
+              </div>
+            </div>
+            <div class="col-md-6">
+              <div class="card p-3">
+                <h6>Popularidade das Bebidas</h6>
+                <canvas id="drinksChart"></canvas>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Admin table -->
+        <div id="pedidosAdminSection" class="mb-4" style="display:none;">
+          <h5>Todos os Pedidos</h5>
+          <div class="table-wrap mt-2">
+            <div class="mb-2 d-flex gap-2">
+              <input id="adminSearchInput" class="form-control form-control-sm" placeholder="Buscar por e-mail..." />
+              <button class="btn btn-sm btn-outline-secondary" id="refreshAdminBtn">Atualizar</button>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover table-sm">
+                <thead class="table-dark">
+                  <tr>
+                    <th>Cliente (e-mail)</th><th>Data</th><th>Prato</th><th>Bebida</th><th>Endereço</th><th>Telefone</th><th>Pagamento</th><th>Obs</th><th>Ações</th>
+                  </tr>
+                </thead>
+                <tbody id="adminPedidosBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Sobre / Contato (kept minimal) -->
+      <section id="sobre" class="mb-5">
+        <h5>Sobre</h5>
+        <div class="card p-3">
+          <p class="small text-muted mb-0">Fundada em 2010, a Estação de Bebidas e Sabores oferece pratos de alta qualidade, feitos com ingredientes frescos e selecionados.</p>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Authentication modal (login / register / forgot) -->
+  <div class="modal fade" id="authModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title">Autenticação</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <ul class="nav nav-tabs" id="authTabs" role="tablist">
+            <li class="nav-item"><button class="nav-link active" id="login-tab" data-bs-toggle="tab" data-bs-target="#login">Login</button></li>
+            <li class="nav-item"><button class="nav-link" id="register-tab" data-bs-toggle="tab" data-bs-target="#register">Cadastro</button></li>
+          </ul>
+
+          <div class="tab-content p-3">
+            <div class="tab-pane show active" id="login">
+              <form id="loginForm">
+                <div class="mb-2"><label class="form-label">E-mail</label><input id="loginEmail" class="form-control" type="email" required></div>
+                <div class="mb-2"><label class="form-label">Senha</label><input id="loginPassword" class="form-control" type="password" required></div>
+                <button class="btn btn-primary w-100" type="submit">Entrar</button>
+              </form>
+            </div>
+
+            <div class="tab-pane" id="register">
+              <form id="registerForm">
+                <div class="mb-2"><label class="form-label">Nome</label><input id="registerName" class="form-control" required></div>
+                <div class="mb-2"><label class="form-label">E-mail</label><input id="registerEmail" class="form-control" type="email" required></div>
+                <div class="mb-2"><label class="form-label">Senha</label><input id="registerPassword" class="form-control" type="password" required></div>
+                <button class="btn btn-success w-100" type="submit">Cadastrar</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Avaliação modal -->
+  <div class="modal fade" id="avaliacaoModal" tabindex="-1">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header"><h5 class="modal-title">Avaliação</h5><button class="btn-close" data-bs-dismiss="modal"></button></div>
+        <div class="modal-body">
+          <select id="avaliacaoSelect" class="form-select">
+            <option>⭐</option><option>⭐⭐</option><option>⭐⭐⭐</option><option>⭐⭐⭐⭐</option><option selected>⭐⭐⭐⭐⭐</option>
+          </select>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" data-bs-dismiss="modal">Fechar</button>
+          <button class="btn btn-primary" id="salvarAvaliacaoBtn">Salvar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<script>
+document.addEventListener('DOMContentLoaded', ()=> {
+  const ADMIN_EMAIL = 'admin@admin.com';
+
+  // Elements
+  const authArea = document.getElementById('auth-area');
+  const adminSidebar = document.getElementById('adminSidebar');
+  const adminArea = document.getElementById('adminArea');
+  const mainContent = document.getElementById('mainContent');
+  const adminSearchInput = document.getElementById('adminSearchInput');
+  const adminSearchInputSidebar = document.getElementById('adminSearchInputSidebar');
+  const adminPedidosBody = document.getElementById('adminPedidosBody');
+  const statTotalPedidos = document.getElementById('statTotalPedidos');
+  const statPratoFavorito = document.getElementById('statPratoFavorito');
+  const statBebidaFavorita = document.getElementById('statBebidaFavorita');
+  const statLastOrder = document.getElementById('statLastOrder');
+  const statPedidosHoje = document.getElementById('statPedidosHoje');
+
+  let dishesChart, drinksChart;
+  const appearSections = {
+    dash: document.getElementById('dashSection'),
+    graficos: document.getElementById('graficosSection'),
+    pedidosAdmin: document.getElementById('pedidosAdminSection')
+  };
+
+  // Helper localStorage
+  const
